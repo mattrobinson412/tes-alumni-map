@@ -1,21 +1,23 @@
-# Next.js template
+# TES Church Map
 
-This is a Next.js template with shadcn/ui.
+Interactive map displaying campus churches, alumni churches, and identified needs in the Miami area.
 
-## Adding components
+## Features
+- Toggleable map layers with Leaflet + React-Leaflet
+- Mile-radius filtering from Miami center
+- Clickable popups with details
+- Shadcn UI controls (toggles, sliders, dialogs)
+- Mock Supabase-ready data layer + admin auth simulation
+- Static export button for newsletter use
+- Modular files with governing thoughts (<100 LOC where possible)
 
-To add components to your app, run the following command:
+## Setup
+1. Copy `.env.example` to `.env.local` and add your Supabase credentials
+2. `bun install`
+3. `bun run dev`
 
-```bash
-npx shadcn@latest add button
-```
+## Database
+Create tables in Supabase matching `lib/types.ts` with RLS policies for authenticated users.
 
-This will place the ui components in the `components` directory.
-
-## Using components
-
-To use the components in your app, import them as follows:
-
-```tsx
-import { Button } from "@/components/ui/button";
-```
+## Tech
+Next.js 16 + React 19 + Tailwind + Shadcn (base-ui) + Leaflet + Supabase
