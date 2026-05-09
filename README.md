@@ -1,10 +1,10 @@
 # TES Church Map
 
-Interactive map displaying campus churches, alumni churches, and identified needs in the Miami area.
+Interactive map displaying campus churches, alumni churches, and identified needs across the Expositors Seminary network.
 
 ## Features
 - Toggleable map layers with Leaflet + React-Leaflet
-- Mile-radius filtering from Miami center
+- Mile-radius filtering from selected center
 - Clickable popups with details
 - Shadcn UI controls (toggles, sliders, dialogs)
 - Mock Supabase-ready data layer + admin auth simulation
