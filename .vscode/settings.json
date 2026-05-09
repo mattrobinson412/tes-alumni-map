@@ -1,0 +1,14 @@
+{
+    "chat.mcp.serverSampling": {
+        "tes-church-map/.vscode/mcp.json: com.supabase/mcp": {
+            "allowedModels": [
+                "copilot/auto",
+                "copilotcli/claude-haiku-4.5",
+                "ollama/Ollama/gemma4:e4b",
+                "ollama/granite4.1:8b/gemma4:e4b",
+                "ollama/Ollama/granite4.1:8b",
+                "ollama/granite4.1:8b/granite4.1:8b"
+            ]
+        }
+    }
+}
