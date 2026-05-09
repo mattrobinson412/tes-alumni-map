@@ -4,11 +4,14 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { MapMarker } from '@/lib/types';
 import { calculateDistance } from '@/lib/utils';
+import { cn } from '@/lib/utils';
 
 interface DetailsPanelProps {
   selectedMarker: MapMarker | null;
   markers: MapMarker[];
   isAdmin: boolean;
+  center?: [number, number];
+  className?: string;
   onClose: () => void;
   onManage: () => void;
 }
@@ -17,6 +20,8 @@ export function DetailsPanel({
   selectedMarker,
   markers,
   isAdmin,
+  center,
+  className,
   onClose,
   onManage,
 }: DetailsPanelProps) {
@@ -27,6 +32,8 @@ export function DetailsPanel({
     
     let nearestCampus = campusMarkers[0] || null;
     let nearestAlumni = alumniMarkers[0] || null;
+
+    
     
     if (nearestCampus) {
       let minDist = calculateDistance(selected.lat, selected.lng, nearestCampus.lat, nearestCampus.lng);
@@ -62,7 +69,7 @@ export function DetailsPanel({
   };
 
   return (
-    <Card className="w-80 shadow-lg bg-background/80">
+    <Card className={cn("w-80 shadow-lg bg-background/80", className)}>
       <CardHeader>
         <CardTitle className="flex items-center justify-between text-base">
           Church Details
@@ -77,6 +84,11 @@ export function DetailsPanel({
             <div>
               <div className="font-semibold text-lg">{selectedMarker.name}</div>
               <div className="text-sm text-muted-foreground">{selectedMarker.address}</div>
+              {center && (
+                <div className="text-xs text-muted-foreground mt-0.5">
+                  {calculateDistance(selectedMarker.lat, selectedMarker.lng, center[0], center[1]).toFixed(1)} mi from center
+                </div>
+              )}
               {selectedMarker.contact && <div className="text-sm mt-1">📞 {selectedMarker.contact}</div>}
               {selectedMarker.website && (
                 <div className="text-sm mt-1">

@@ -8,11 +8,23 @@ import { mockMarkers } from '@/lib/types';
 import { supabase } from '@/lib/supabase';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Layers, Filter, Edit3, Mail } from 'lucide-react';
-import { FiltersCard } from '@/components/filters-card';
-import { DetailsPanel } from '@/components/details-panel';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Layers, Filter, Edit3, Mail, HelpCircle, Search, List } from 'lucide-react';
+import { calculateDistance } from '@/lib/utils';
 import { NeedsListCard } from '@/components/needs-list-card';
 import { AdminLoginDialog } from '@/components/admin-login-dialog';
+import { HelpDialog } from '@/components/help-dialog';
+import {
+  Drawer,
+  DrawerClose,
+  DrawerContent,
+  DrawerDescription,
+  DrawerHeader,
+  DrawerTitle,
+} from '@/components/ui/drawer';
+import { Input } from '@/components/ui/input';
+import { Slider } from '@/components/ui/slider';
+import { Separator } from '@/components/ui/separator';
 
 const InteractiveMap = dynamic(
   () => import('@/components/interactive-map').then((mod) => mod.InteractiveMap),
@@ -26,8 +38,11 @@ export default function ChurchMapPage() {
   const [markers, setMarkers] = useState<MapMarker[]>(mockMarkers);
   const [loading, setLoading] = useState(true);
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
   const [mapCenter, setMapCenter] = useState<[number, number]>([25.7617, -80.1918]);
   const [searchQuery, setSearchQuery] = useState('');
+  const [detailsDrawerOpen, setDetailsDrawerOpen] = useState(false);
+  const [needsDrawerOpen, setNeedsDrawerOpen] = useState(false);
   const router = useRouter();
 
   // Fetch from Supabase (with PostGIS location support)
@@ -37,6 +52,7 @@ export default function ChurchMapPage() {
       const { data, error } = await supabase
         .from('church_markers')
         .select('id, name, address, city, state, postal_code, country, website, lat, lng, contact, description, category')
+        .eq('is_active', true)
         .order('created_at', { ascending: false });
 
       if (error) {
@@ -109,29 +125,77 @@ export default function ChurchMapPage() {
   const handleNeedsMarkerClick = (marker: MapMarker) => {
     setSelectedMarker(marker);
     setMapCenter([marker.lat, marker.lng]);
+    setNeedsDrawerOpen(false);
+    setDetailsDrawerOpen(true);
+  };
+
+  // Open details drawer when a marker is selected from the map
+  useEffect(() => {
+    if (selectedMarker) {
+      setDetailsDrawerOpen(true);
+    }
+  }, [selectedMarker]);
+
+  // Get nearest campus and alumni within 120 miles
+  const getNearestChurches = (selected: MapMarker) => {
+    const MAX_DISTANCE = 120;
+    const campusMarkers = markers.filter(m => m.category === 'campus' && m.id !== selected.id);
+    const alumniMarkers = markers.filter(m => m.category === 'alumni' && m.id !== selected.id);
+
+    let nearestCampus: { name: string; distance: string } | null = null;
+    let nearestAlumni: { name: string; distance: string } | null = null;
+
+    // Find nearest campus within 120 mi
+    for (const m of campusMarkers) {
+      const dist = calculateDistance(selected.lat, selected.lng, m.lat, m.lng);
+      if (dist <= MAX_DISTANCE && (!nearestCampus || dist < parseFloat(nearestCampus.distance))) {
+        nearestCampus = { name: m.name, distance: dist.toFixed(1) };
+      }
+    }
+
+    // Find nearest alumni within 120 mi
+    for (const m of alumniMarkers) {
+      const dist = calculateDistance(selected.lat, selected.lng, m.lat, m.lng);
+      if (dist <= MAX_DISTANCE && (!nearestAlumni || dist < parseFloat(nearestAlumni.distance))) {
+        nearestAlumni = { name: m.name, distance: dist.toFixed(1) };
+      }
+    }
+
+    return { campus: nearestCampus, alumni: nearestAlumni };
   };
 
   return (
-    <div className="min-h-svh bg-background">
+    <div className="flex flex-col h-screen">
       {/* Header */}
-      <header className="border-b bg-card p-2">
-        <div className="max-w-7xl mx-auto flex items-center justify-between">
+      <header className="border-b bg-card p-2 md:p-3 flex-shrink-0">
+        <div className="max-w-7xl mx-auto flex flex-col md:flex-row md:items-center md:justify-between gap-2 md:gap-3">
           <div className="flex items-center gap-3">
             <div className="h-8 w-8 rounded-full bg-primary flex items-center justify-center">
               <Layers className="h-4 w-4 text-primary-foreground" />
             </div>
             <div>
-              <h1 className="text-2xl font-semibold tracking-tight">TES Church Map</h1>
-              <p className="text-sm text-muted-foreground">Campuses, Alumni & Needs</p>
+              <h1 className="text-xl md:text-2xl font-semibold tracking-tight">TES Ministry Map</h1>
+              <p className="text-xs md:text-sm text-muted-foreground">Campuses, Alumni &amp; Needs</p>
             </div>
           </div>
           
-          <div className="flex items-center gap-3">
-            <Badge variant="outline" className="gap-1">
+          <div className="flex items-center gap-2 md:gap-3 flex-wrap">
+            <Badge variant="outline" className="gap-1 text-xs md:text-sm">
               <Filter className="h-3 w-3" /> {radiusMiles} mi
             </Badge>
+
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-8 w-8 p-0"
+              onClick={() => setHelpOpen(true)}
+              aria-label="Help & how to use"
+            >
+              <HelpCircle className="h-4 w-4" />
+            </Button>
+            <HelpDialog open={helpOpen} onOpenChange={setHelpOpen} />
             
-            {isAdmin ? (
+            {/* {isAdmin ? (
               <Button 
                 variant="default" 
                 size="sm" 
@@ -154,7 +218,7 @@ export default function ChurchMapPage() {
                 </Button>
                 <AdminLoginDialog open={dialogOpen} onOpenChange={setDialogOpen} />
               </>
-            )}
+            )} */}
 
             {isAdmin && (
               <Badge variant="secondary" className="gap-1">
@@ -162,18 +226,18 @@ export default function ChurchMapPage() {
               </Badge>
             )}
 
-            <Button onClick={handleStaticExport} variant="outline" size="sm" className="gap-2">
+            {/* <Button onClick={handleStaticExport} variant="outline" size="sm" className="gap-2">
               <Mail className="h-4 w-4" />
               Export for Newsletter
-            </Button>
+            </Button> */}
           </div>
         </div>
       </header>
 
-      {/* Full-viewport map with flush overlay cards */}
-      <div className="relative w-full h-[calc(100vh-4rem)] overflow-hidden border-t border-border bg-muted/50">
+      {/* Map + overlays (responsive) */}
+      <div className="flex-1 relative w-full overflow-hidden bg-muted/50">
         {loading ? (
-          <div className="h-full flex items-center justify-center">Loading map data from Supabase...</div>
+          <div className="h-full flex items-center justify-center text-lg">Loading map data...</div>
         ) : (
           <InteractiveMap
             markers={markers}
@@ -184,37 +248,170 @@ export default function ChurchMapPage() {
           />
         )}
 
-        {/* Overlay: Filters flush left (top) - does not block bottom-right zoom */}
-        <div className="absolute top-20 left-4 z-10">
-          <FiltersCard
-            radiusMiles={radiusMiles}
-            searchQuery={searchQuery}
-            onRadiusChange={setRadiusMiles}
-            onSearchQueryChange={setSearchQuery}
-            onSearch={handleSearch}
-          />
+        {/* Top search / filter bar (Redfin style) */}
+        <div className="absolute top-4 left-4 right-4 z-10 max-w-4xl mx-auto">
+          <div className="bg-background/95 backdrop-blur-md border rounded-2xl shadow-xl p-3 flex flex-col md:flex-row gap-3 items-center">
+            {/* Search */}
+            <div className="flex-1 flex items-center gap-2 w-full">
+              <Search className="h-4 w-4 text-muted-foreground" />
+              <Input
+                placeholder="Search city, zip, or state..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
+                className="border-0 focus-visible:ring-0 flex-1 h-9"
+              />
+              <Button size="sm" className="h-9 px-4" onClick={handleSearch}>Go</Button>
+            </div>
+
+            {/* Radius */}
+            <div className="flex items-center gap-3 w-full md:w-auto">
+              <div className="text-sm text-muted-foreground whitespace-nowrap">Within</div>
+              <div className="flex items-center gap-2 w-40">
+                <Slider
+                  value={[radiusMiles]}
+                  onValueChange={(v) => {
+                    const val = Array.isArray(v) ? v[0] : v;
+                    setRadiusMiles(typeof val === 'number' ? val : 20);
+                  }}
+                  min={5}
+                  max={50}
+                  step={5}
+                />
+                <Badge variant="outline" className="w-14 justify-center">{radiusMiles} mi</Badge>
+              </div>
+            </div>
+
+            {/* Needs list trigger */}
+            <Button
+              variant="secondary"
+              size="sm"
+              className="gap-2 h-9"
+              onClick={() => setNeedsDrawerOpen(true)}
+            >
+              <List className="h-4 w-4" /> Needs
+            </Button>
+          </div>
         </div>
 
-        {/* Overlay: Details flush right (top) */}
-        <div className="absolute top-20 right-4 z-10">
-          <DetailsPanel
-            selectedMarker={selectedMarker}
-            markers={markers}
-            isAdmin={isAdmin}
-            onClose={() => setSelectedMarker(null)}
-            onManage={() => router.push('/admin')}
-          />
-        </div>
+        {/* Details Drawer (opens on map marker click) */}
+        <Drawer
+          open={detailsDrawerOpen}
+          onOpenChange={(open) => {
+            setDetailsDrawerOpen(open);
+            if (!open) {
+              setSelectedMarker(null);
+            }
+          }}
+        >
+          <DrawerContent>
+            <DrawerHeader>
+              <DrawerTitle>Church Details</DrawerTitle>
+              <DrawerDescription>
+                {selectedMarker?.category?.toUpperCase()} • {selectedMarker?.city}, {selectedMarker?.state}
+              </DrawerDescription>
+            </DrawerHeader>
 
-        {/* Overlay: Needs flush bottom, leaves space right for map zoom controls */}
-        <div className="relative bottom-0">
-          <NeedsListCard
-            needsMarkers={needsMarkers}
-            onMarkerClick={handleNeedsMarkerClick}
-          />
-        </div>
+            {selectedMarker && (
+              <div className="p-4 space-y-5 text-sm max-h-[62vh] overflow-auto">
+                <div>
+                  <div className="font-semibold text-xl">{selectedMarker.name}</div>
+                  <div className="text-muted-foreground">{selectedMarker.address}</div>
+                  {mapCenter && (
+                    <div className="text-xs text-muted-foreground mt-1">
+                      {calculateDistance(selectedMarker.lat, selectedMarker.lng, mapCenter[0], mapCenter[1]).toFixed(1)} mi from center
+                    </div>
+                  )}
+                </div>
+
+                {selectedMarker.contact && <div>📞 {selectedMarker.contact}</div>}
+                {/* {selectedMarker.website && (
+                  <a href={selectedMarker.website} target="_blank" className="text-blue-600 hover:underline">🌐 Visit website</a>
+                )} */}
+
+                {selectedMarker.description && (
+                  <div className="bg-muted/50 p-3 rounded border text-muted-foreground">
+                    {selectedMarker.description}
+                  </div>
+                )}
+
+                <Separator />
+
+                <div>
+                  <div className="font-medium mb-2">Nearest Churches (within 120 mi)</div>
+                  {(() => {
+                    const nearest = getNearestChurches(selectedMarker);
+                    return (
+                      <div className="space-y-1 text-sm">
+                        <div>
+                          {nearest.campus ? (
+                            <span>
+                              <span className="text-green-600">Campus:</span> {nearest.campus.name} ({nearest.campus.distance} mi)
+                            </span>
+                          ) : (
+                            <span className="text-muted-foreground">No campus within 120 mi</span>
+                          )}
+                        </div>
+                        <div>
+                          {nearest.alumni ? (
+                            <span>
+                              <span className="text-blue-600">Alumni:</span> {nearest.alumni.name} ({nearest.alumni.distance} mi)
+                            </span>
+                          ) : (
+                            <span className="text-muted-foreground">No alumni within 120 mi</span>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })()}
+                </div>
+
+                <div className="pt-4">
+                  <Button
+                    variant="outline"
+                    className="w-full"
+                    onClick={() => {
+                      setDetailsDrawerOpen(false);
+                      // Could navigate to full page or expand
+                      if (isAdmin) router.push('/admin'); else window.open(selectedMarker.website || 'mailto:' + selectedMarker.contact, '_blank');
+                    }}
+                  >
+                    {isAdmin ? 'Edit in Admin Dashboard' : 'Learn more'}
+                  </Button>
+                </div>
+              </div>
+            )}
+
+            <DrawerClose asChild>
+              <Button variant="ghost" className="mt-4 w-full">Close</Button>
+            </DrawerClose>
+          </DrawerContent>
+        </Drawer>
+
+        {/* Ministry Needs List Drawer */}
+        <Drawer open={needsDrawerOpen} onOpenChange={setNeedsDrawerOpen}>
+          <DrawerContent>
+            <DrawerHeader>
+              <DrawerTitle>Ministry Needs</DrawerTitle>
+              <DrawerDescription>Churches with active needs — tap to view on map</DrawerDescription>
+            </DrawerHeader>
+            <div className="p-4 max-h-[65vh] overflow-y-auto pb-8">
+              <NeedsListCard
+                needsMarkers={needsMarkers}
+                onMarkerClick={handleNeedsMarkerClick}
+              />
+            </div>
+          </DrawerContent>
+        </Drawer>
       </div>
 
+      {/* Ministry Needs - full width, mobile friendly */}
+      {/* <div className="relative w-full mx-auto p-4 border-t bg-background">
+        <NeedsListCard
+          needsMarkers={needsMarkers}
+          onMarkerClick={handleNeedsMarkerClick}
+        />
+      </div> */}
      
     </div>
   );

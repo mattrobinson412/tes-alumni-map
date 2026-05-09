@@ -83,7 +83,7 @@ export function InteractiveMap({
   };
 
   return (
-    <div className="relative w-full h-[600px] rounded-xl overflow-hidden border border-border">
+    <div className="relative w-full h-full rounded-xl overflow-hidden border border-border">
       <MapContainer
         center={center}
         zoom={11}
@@ -131,33 +131,7 @@ export function InteractiveMap({
                 click: () => onMarkerClick?.(marker),
               }}
             >
-              <Popup>
-                <div className="min-w-[200px]">
-                  <div className="font-semibold text-lg">{marker.name}</div>
-                  <div className="text-sm text-muted-foreground">{marker.address}</div>
-                  {marker.city && marker.state && (
-                    <div className="text-xs text-muted-foreground">{marker.city}, {marker.state} {marker.postal_code}</div>
-                  )}
-                  <div className="text-xs text-muted-foreground mt-1">{distance.toFixed(1)} mi from center</div>
-                  {marker.contact && (
-                    <div className="text-sm mt-1">📞 {marker.contact}</div>
-                  )}
-                  {marker.website && (
-                    <div className="text-sm mt-1">
-                      <a href={marker.website} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline text-xs">🌐 Visit site</a>
-                    </div>
-                  )}
-                  {marker.description && (
-                    <div className="mt-3 pt-2 border-t text-xs leading-relaxed text-muted-foreground">
-                      {marker.description}
-                    </div>
-                  )}
-                  <div className="mt-2 text-xs uppercase tracking-widest" 
-                       style={{ color: categoryColors[marker.category as keyof typeof categoryColors] }}>
-                    {marker.category.toUpperCase()}
-                  </div>
-                </div>
-              </Popup>
+              
             </Marker>
           );
         })}
