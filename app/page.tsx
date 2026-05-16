@@ -28,15 +28,23 @@ import { Separator } from '@/components/ui/separator';
 
 const InteractiveMap = dynamic(
   () => import('@/components/interactive-map').then((mod) => mod.InteractiveMap),
-  { ssr: false }
+  {
+    ssr: false,
+    loading: () => (
+      <div className="h-full min-h-[300px] animate-pulse rounded-xl bg-muted" aria-hidden />
+    ),
+  }
 );
+
+const VISIBLE_CATEGORIES = new Set(['campus', 'alumni', 'needs'] as const);
 
 export default function ChurchMapPage() {
   const [radiusMiles, setRadiusMiles] = useState(20);
   const [selectedMarker, setSelectedMarker] = useState<MapMarker | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
   const [markers, setMarkers] = useState<MapMarker[]>(mockMarkers);
-  const [loading, setLoading] = useState(true);
+  const [markersLoading, setMarkersLoading] = useState(true);
+  const [markersError, setMarkersError] = useState<string | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [mapCenter, setMapCenter] = useState<[number, number]>([26.9292, -80.0878]);
@@ -45,29 +53,42 @@ export default function ChurchMapPage() {
   const [needsDrawerOpen, setNeedsDrawerOpen] = useState(false);
   const router = useRouter();
 
-  // Fetch from Supabase (with PostGIS location support)
   useEffect(() => {
-    const fetchMarkers = async () => {
-      setLoading(true);
-      const { data, error } = await supabase
-        .from('church_markers')
-        .select('id, name, address, city, state, postal_code, country, website, lat, lng, contact, description, category')
-        .eq('is_active', true)
-        .order('created_at', { ascending: false });
+    const controller = new AbortController();
 
-      if (error) {
-        console.error('Supabase fetch error:', error);
-      } else if (data) {
-        setMarkers(data as MapMarker[]);
-        console.log(data)
+    const fetchMarkers = async () => {
+      setMarkersLoading(true);
+      setMarkersError(null);
+
+      try {
+        const res = await fetch('/api/markers', { signal: controller.signal });
+        if (!res.ok) {
+          const body = await res.json().catch(() => ({}));
+          throw new Error(body.error ?? `Failed to load markers (${res.status})`);
+        }
+        const data = (await res.json()) as MapMarker[];
+        setMarkers(data);
+      } catch (err) {
+        if (controller.signal.aborted) return;
+        const message = err instanceof Error ? err.message : 'Failed to load markers';
+        console.error('Marker fetch error:', err);
+        setMarkersError(message);
+      } finally {
+        if (!controller.signal.aborted) {
+          setMarkersLoading(false);
+        }
       }
-      setLoading(false);
     };
 
     fetchMarkers();
 
-    // Auth state listener - only pre-created admins allowed
-    const { data: authListener } = supabase.auth.onAuthStateChange(async (event, session) => {
+    return () => controller.abort();
+  }, []);
+
+  useEffect(() => {
+    if (!process.env.NEXT_PUBLIC_SUPABASE_URL) return;
+
+    const { data: authListener } = supabase.auth.onAuthStateChange(async (_event, session) => {
       if (session?.user?.email) {
         const { data } = await supabase
           .from('admins')
@@ -234,17 +255,27 @@ export default function ChurchMapPage() {
       </header>
 
       {/* Map + overlays (responsive) */}
-      <div className="flex-1 relative w-full overflow-hidden bg-muted/50">
-        {loading ? (
-          <div className="h-full flex items-center justify-center text-lg">Loading map data...</div>
-        ) : (
-          <InteractiveMap
-            markers={markers}
-            visibleCategories={new Set(['campus', 'alumni', 'needs'])}
-            radiusMiles={radiusMiles}
-            center={mapCenter}
-            onMarkerClick={setSelectedMarker}
-          />
+      <div className="relative flex min-h-0 flex-1 w-full overflow-hidden bg-muted/50">
+        <InteractiveMap
+          markers={markers}
+          visibleCategories={VISIBLE_CATEGORIES}
+          radiusMiles={radiusMiles}
+          center={mapCenter}
+          onMarkerClick={setSelectedMarker}
+        />
+
+        {markersLoading && (
+          <div className="pointer-events-none absolute inset-0 z-[5] flex items-center justify-center bg-background/40 backdrop-blur-[1px]">
+            <div className="rounded-lg border bg-background/95 px-4 py-2 text-sm shadow-md">
+              Loading churches…
+            </div>
+          </div>
+        )}
+
+        {markersError && !markersLoading && (
+          <div className="absolute bottom-4 left-4 right-4 z-[5] mx-auto max-w-md rounded-lg border border-destructive/30 bg-background/95 px-4 py-2 text-sm text-destructive shadow-md">
+            Could not refresh church data. Showing cached markers.
+          </div>
         )}
 
         {/* Top search / filter bar (Redfin style) */}

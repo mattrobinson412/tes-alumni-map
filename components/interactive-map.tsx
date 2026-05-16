@@ -35,16 +35,47 @@ interface InteractiveMapProps {
   onMarkerClick?: (marker: MapMarker) => void;
 }
 
+function MapResizeFix() {
+  const map = useMap();
+
+  useEffect(() => {
+    const invalidate = () => {
+      map.invalidateSize();
+    };
+
+    invalidate();
+    const raf = requestAnimationFrame(invalidate);
+    window.addEventListener('resize', invalidate);
+
+    const container = map.getContainer();
+    const observer = new ResizeObserver(invalidate);
+    observer.observe(container);
+
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener('resize', invalidate);
+      observer.disconnect();
+    };
+  }, [map]);
+
+  return null;
+}
+
 function MapController({ center, radiusMiles }: { center?: [number, number]; radiusMiles: number }) {
   const map = useMap();
   const prevRadiusRef = useRef(radiusMiles);
+  const hasFlownRef = useRef(false);
 
   useEffect(() => {
     if (center) {
       const zoom = getZoomForRadius(radiusMiles);
-      map.flyTo(center, zoom, { duration: 1.5 });
+      if (!hasFlownRef.current) {
+        map.setView(center, zoom);
+        hasFlownRef.current = true;
+      } else {
+        map.flyTo(center, zoom, { duration: 1.5 });
+      }
     } else if (radiusMiles !== prevRadiusRef.current) {
-      // Radius changed without center update: adjust zoom to show new radius area
       const zoom = getZoomForRadius(radiusMiles);
       map.setZoom(zoom);
     }
@@ -83,13 +114,14 @@ export function InteractiveMap({
   };
 
   return (
-    <div className="relative w-full h-full rounded-xl overflow-hidden border border-border">
+    <div className="relative w-full h-full min-h-[300px] rounded-xl overflow-hidden border border-border">
       <MapContainer
         center={center}
-        zoom={11}
-        style={{ height: '100%', width: '100%' }}
+        zoom={getZoomForRadius(radiusMiles)}
+        style={{ height: '100%', width: '100%', minHeight: 300 }}
         className="z-0"
       >
+        <MapResizeFix />
         <TileLayer
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
           url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
