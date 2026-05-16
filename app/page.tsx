@@ -9,7 +9,7 @@ import { supabase } from '@/lib/supabase';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Layers, Filter, Edit3, Mail, HelpCircle, Search, List } from 'lucide-react';
+import { Layers, Filter, Edit3, Mail, HelpCircle, Search, List, ExternalLink } from 'lucide-react';
 import { calculateDistance } from '@/lib/utils';
 import { NeedsListCard } from '@/components/needs-list-card';
 import { AdminLoginDialog } from '@/components/admin-login-dialog';
@@ -39,7 +39,7 @@ export default function ChurchMapPage() {
   const [loading, setLoading] = useState(true);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
-  const [mapCenter, setMapCenter] = useState<[number, number]>([25.7617, -80.1918]);
+  const [mapCenter, setMapCenter] = useState<[number, number]>([26.9292, -80.0878]);
   const [searchQuery, setSearchQuery] = useState('');
   const [detailsDrawerOpen, setDetailsDrawerOpen] = useState(false);
   const [needsDrawerOpen, setNeedsDrawerOpen] = useState(false);
@@ -167,7 +167,7 @@ export default function ChurchMapPage() {
   return (
     <div className="flex flex-col h-screen">
       {/* Header */}
-      <header className="border-b bg-card p-2 md:p-3 flex-shrink-0">
+      <header className="border-b bg-card p-2 md:p-3 flex-shrink-0 px-4">
         <div className="max-w-7xl mx-auto flex flex-col md:flex-row md:items-center md:justify-between gap-2 md:gap-3">
           <div className="flex items-center gap-3">
             <div className="h-8 w-8 rounded-full bg-primary flex items-center justify-center">
@@ -225,11 +225,10 @@ export default function ChurchMapPage() {
                 ✓ Admin
               </Badge>
             )}
-
-            {/* <Button onClick={handleStaticExport} variant="outline" size="sm" className="gap-2">
-              <Mail className="h-4 w-4" />
-              Export for Newsletter
-            </Button> */}
+            <Button variant="outline" size="sm" className="gap-2" onClick={() => window.open('https://tesalumnivoice.substack.com', '_blank')}>
+              <ExternalLink className="h-4 w-4" />
+              Visit newsletter
+            </Button>
           </div>
         </div>
       </header>

@@ -58,7 +58,7 @@ export function InteractiveMap({
   markers,
   visibleCategories,
   radiusMiles,
-  center = [25.7617, -80.1918], // Miami
+  center = [26.9292, -80.0878], // Jupiter, FL
   onMarkerClick,
 }: InteractiveMapProps) {
   // Show ALL churches from church_markers (category filter only; radius is visual only)
